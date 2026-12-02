@@ -14,9 +14,10 @@ import {
   ShieldCheck,
   Sparkles,
   Mail,
+  LogOut,
 } from 'lucide-react';
 import { CASES } from './data/cases';
-import type { AIMessage, CaseData, EvidenceItem, InterrogationMessage } from './types/game';
+import type { AIMessage, CaseData, EvidenceItem, InterrogationMessage, UserProfile } from './types/game';
 import {
   askDetectiveAI,
   generateLocalCrossCheck,
@@ -30,6 +31,7 @@ import { DetectiveAIPanel } from './components/DetectiveAIPanel';
 import { AccusationModal } from './components/AccusationModal';
 import { SettingsModal } from './components/SettingsModal';
 import { ContactAdminModal } from './components/ContactAdminModal';
+import { LoginScreen } from './components/LoginScreen';
 
 type TabKey = 'evidence' | 'board' | 'interrogation' | 'timeline';
 
@@ -67,6 +69,27 @@ export function App() {
   const [apiKey, setApiKey] = useState<string>(
     () => localStorage.getItem('detective_ai_gemini_key') || ''
   );
+
+  // User Auth State
+  const [user, setUser] = useState<UserProfile | null>(() => {
+    try {
+      const saved = localStorage.getItem('detective_ai_user');
+      return saved ? (JSON.parse(saved) as UserProfile) : null;
+    } catch {
+      return null;
+    }
+  });
+
+  const handleLogin = (profile: UserProfile) => {
+    setUser(profile);
+    localStorage.setItem('detective_ai_user', JSON.stringify(profile));
+  };
+
+  const handleLogout = () => {
+    setUser(null);
+    setActiveCaseId(null);
+    localStorage.removeItem('detective_ai_user');
+  };
 
   const activeCase: CaseData | undefined = CASES.find((c) => c.id === activeCaseId);
 
@@ -252,6 +275,21 @@ export function App() {
     handleAskAI(`ช่วยวิเคราะห์หลักฐาน "${ev.title}" ให้หน่อย`);
   };
 
+  // ==================== LOGIN SCREEN ====================
+  if (!user) {
+    return (
+      <>
+        <LoginScreen
+          onLogin={handleLogin}
+          onOpenContactAdmin={() => setShowContactAdmin(true)}
+        />
+        {showContactAdmin && (
+          <ContactAdminModal onClose={() => setShowContactAdmin(false)} />
+        )}
+      </>
+    );
+  }
+
   // ==================== CASE SELECTOR LANDING ====================
   if (!activeCase) {
     return (
@@ -274,19 +312,45 @@ export function App() {
             </div>
 
             <div className="flex items-center gap-2">
+              <div className="hidden sm:flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[#121723] border border-slate-800 mr-1">
+                {user.picture ? (
+                  <img
+                    src={user.picture}
+                    alt={user.name}
+                    className="w-5 h-5 rounded-full object-cover"
+                  />
+                ) : (
+                  <div className="w-5 h-5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-bold flex items-center justify-center">
+                    {user.initials}
+                  </div>
+                )}
+                <span className="text-xs text-slate-200 font-medium max-w-[120px] truncate">
+                  {user.name}
+                </span>
+              </div>
               <button
                 onClick={() => setShowContactAdmin(true)}
                 className="px-3 py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-800 border border-slate-700 text-xs text-slate-300 flex items-center gap-1.5 cursor-pointer"
               >
                 <Mail className="w-3.5 h-3.5 text-cyan-400" />
-                ติดต่อแอดมิน
+                <span className="hidden sm:inline">ติดต่อแอดมิน</span>
               </button>
               <button
                 onClick={() => setShowSettings(true)}
                 className="px-3 py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-800 border border-slate-700 text-xs text-slate-300 flex items-center gap-1.5 cursor-pointer"
               >
                 <Settings className="w-3.5 h-3.5 text-amber-400" />
-                ตั้งค่า AI {apiKey ? '(Gemini Active)' : '(Local)'}
+                <span className="hidden md:inline">
+                  ตั้งค่า AI {apiKey ? '(Gemini Active)' : '(Local)'}
+                </span>
+              </button>
+              <button
+                onClick={handleLogout}
+                title="ออกจากระบบ"
+                className="p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-xs text-rose-300 flex items-center gap-1 cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span className="hidden md:inline">ออก</span>
               </button>
             </div>
           </div>
