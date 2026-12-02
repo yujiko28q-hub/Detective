@@ -9,6 +9,7 @@ import {
   X,
   KeyRound,
   ExternalLink,
+  AlertCircle,
 } from 'lucide-react';
 import type { UserProfile } from '../types/game';
 
@@ -30,6 +31,7 @@ declare global {
             parent: HTMLElement,
             options: { theme?: string; size?: string; width?: number; text?: string }
           ) => void;
+          disableAutoSelect?: () => void;
         };
       };
     };
@@ -92,20 +94,24 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   const googleClientId = envClientId || savedClientId;
 
   const googleBtnRef = useRef<HTMLDivElement>(null);
-  const [gisReady, setGisReady] = useState(false);
+  const [gisStatus, setGisStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
 
-  // Setup Client ID modal when no Client ID is configured yet
-  const [showSetupModal, setShowSetupModal] = useState(false);
+  // Modal when no Client ID is set yet
+  const [showGoogleModal, setShowGoogleModal] = useState(false);
+  const [modalTab, setModalTab] = useState<'account' | 'oauth'>('account');
+  const [customEmail, setCustomEmail] = useState('');
+  const [customName, setCustomName] = useState('');
   const [clientIdInput, setClientIdInput] = useState(savedClientId);
 
   useEffect(() => {
     if (!googleClientId) {
-      setGisReady(false);
+      setGisStatus('idle');
       return;
     }
 
     let cancelled = false;
     let attempts = 0;
+    setGisStatus('loading');
 
     const tryInitGoogle = () => {
       if (cancelled) return;
@@ -134,16 +140,18 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             width: 340,
             text: 'signin_with',
           });
-          setGisReady(true);
+          setGisStatus('ready');
         } catch {
-          setGisReady(false);
+          setGisStatus('error');
         }
         return;
       }
 
       attempts += 1;
-      if (attempts < 50) {
+      if (attempts < 40) {
         setTimeout(tryInitGoogle, 200);
+      } else {
+        setGisStatus('error');
       }
     };
 
@@ -160,14 +168,27 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     if (!cleaned) return;
     localStorage.setItem('detective_ai_google_client_id', cleaned);
     setSavedClientId(cleaned);
-    setShowSetupModal(false);
+    setShowGoogleModal(false);
   };
 
   const handleClearClientId = () => {
     localStorage.removeItem('detective_ai_google_client_id');
     setSavedClientId('');
     setClientIdInput('');
-    setGisReady(false);
+    setGisStatus('idle');
+  };
+
+  const handleManualGoogleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const email = customEmail.trim();
+    if (!email) return;
+    const name = customName.trim() || email.split('@')[0] || 'นักสืบ Google';
+    onLogin({
+      name,
+      email,
+      initials: getInitials(name),
+      isGoogleAuth: true,
+    });
   };
 
   const handleGuestLogin = () => {
@@ -233,11 +254,31 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               <div className="flex justify-center min-h-[44px]">
                 <div ref={googleBtnRef} />
               </div>
-              {!gisReady && (
+
+              {gisStatus === 'loading' && (
                 <p className="text-center text-[11px] text-amber-300/80">
                   กำลังโหลดปุ่ม Google Sign-In...
                 </p>
               )}
+
+              {gisStatus === 'error' && (
+                <div className="p-3 rounded-xl bg-rose-950/30 border border-rose-500/40 text-xs text-rose-200 space-y-2">
+                  <div className="flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                    <span>
+                      ไม่สามารถโหลด Google Sign-In ได้ (อาจถูก AdBlocker บล็อก หรือ Client ID ยังไม่ได้อนุญาตโดเมน{' '}
+                      <code className="text-amber-200">{window.location.origin}</code>)
+                    </span>
+                  </div>
+                  <button
+                    onClick={() => setShowGoogleModal(true)}
+                    className="w-full py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-200 cursor-pointer"
+                  >
+                    เข้าสู่ระบบด้วยบัญชี Google แบบสำรอง / แก้ไข Client ID
+                  </button>
+                </div>
+              )}
+
               {!envClientId && (
                 <div className="text-center">
                   <button
@@ -251,11 +292,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             </div>
           ) : (
             <button
-              onClick={() => setShowSetupModal(true)}
+              onClick={() => setShowGoogleModal(true)}
               className="w-full py-3 px-4 rounded-xl bg-white hover:bg-slate-100 text-slate-900 font-semibold text-sm flex items-center justify-center gap-3 transition-all shadow-lg cursor-pointer"
             >
               <GoogleLogo />
-              <span>เข้าสู่ระบบด้วย Google (OAuth 2.0)</span>
+              <span>เข้าสู่ระบบด้วย Google</span>
             </button>
           )}
 
@@ -280,88 +321,141 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           <div className="p-3 rounded-xl bg-[#0b0e15] border border-slate-800/80 flex items-start gap-2.5 text-[11px] text-slate-400">
             <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
             <span>
-              ใช้ระบบยืนยันตัวตน Google Identity Services (OAuth 2.0) และบันทึกความคืบหน้าไว้ในเบราว์เซอร์ของคุณ
+              รองรับ Google Identity Services (OAuth 2.0) และบันทึกความคืบหน้าไว้ในเบราว์เซอร์ของคุณอย่างปลอดภัย
             </span>
           </div>
         </div>
       </main>
 
-      {/* Setup Google OAuth Client ID Modal */}
-      {showSetupModal && (
+      {/* Google Login / OAuth Setup Modal */}
+      {showGoogleModal && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-[#161a24] border border-slate-700 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <div className="flex items-center gap-2">
-                <KeyRound className="w-4 h-4 text-amber-400" />
+              <div className="flex items-center gap-2.5">
+                <GoogleLogo />
                 <span className="text-sm font-bold text-slate-100">
-                  เชื่อมต่อ Google OAuth 2.0 จริง
+                  เข้าสู่ระบบด้วยบัญชี Google
                 </span>
               </div>
               <button
-                onClick={() => setShowSetupModal(false)}
+                onClick={() => setShowGoogleModal(false)}
                 className="p-1 rounded-lg text-slate-400 hover:text-slate-100 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="text-xs text-slate-300 space-y-2 leading-relaxed bg-[#0c0f16] p-3.5 rounded-xl border border-slate-800">
-              <p className="font-semibold text-amber-300">
-                วิธีรับ Google Client ID ฟรี (ทำครั้งเดียว):
-              </p>
-              <ol className="list-decimal list-inside space-y-1 text-slate-300">
-                <li>
-                  เข้าไปที่{' '}
-                  <a
-                    href="https://console.cloud.google.com/apis/credentials"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-cyan-400 underline inline-flex items-center gap-1"
-                  >
-                    Google Cloud Credentials
-                    <ExternalLink className="w-3 h-3" />
-                  </a>
-                </li>
-                <li>สร้าง <strong>OAuth client ID</strong> (ประเภท Web application)</li>
-                <li>
-                  เพิ่ม URL เว็บของคุณใน <strong>Authorized JavaScript origins</strong>{' '}
-                  (เช่น <code className="text-amber-200">{window.location.origin}</code>)
-                </li>
-                <li>คัดลอก Client ID มาวางด้านล่าง หรือตั้งค่า <code className="text-amber-200">VITE_GOOGLE_CLIENT_ID</code> บน Vercel</li>
-              </ol>
+            {/* Mode Tabs */}
+            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#0c0f16] border border-slate-800">
+              <button
+                type="button"
+                onClick={() => setModalTab('account')}
+                className={`py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                  modalTab === 'account'
+                    ? 'bg-amber-500 text-slate-950'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                กรอกบัญชี Google
+              </button>
+              <button
+                type="button"
+                onClick={() => setModalTab('oauth')}
+                className={`py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center justify-center gap-1 ${
+                  modalTab === 'oauth'
+                    ? 'bg-amber-500 text-slate-950'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <KeyRound className="w-3.5 h-3.5" />
+                ตั้งค่า OAuth จริง
+              </button>
             </div>
 
-            <form onSubmit={handleSaveClientId} className="space-y-3">
-              <div>
-                <label className="block text-xs text-slate-400 mb-1">
-                  Google OAuth Client ID
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={clientIdInput}
-                  onChange={(e) => setClientIdInput(e.target.value)}
-                  placeholder="xxxxxxxxxxxx-xxxxxxxxxxxxxxxx.apps.googleusercontent.com"
-                  className="w-full bg-[#0a0c10] border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-100 font-mono focus:outline-none focus:border-amber-500"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setShowSetupModal(false)}
-                  className="px-3 py-2 rounded-lg text-xs text-slate-400 hover:text-slate-200 cursor-pointer"
-                >
-                  ยกเลิก
-                </button>
+            {modalTab === 'account' ? (
+              <form onSubmit={handleManualGoogleSubmit} className="space-y-3">
+                <div>
+                  <label className="block text-xs text-slate-400 mb-1">
+                    อีเมล Google (Gmail)
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    value={customEmail}
+                    onChange={(e) => setCustomEmail(e.target.value)}
+                    placeholder="yourname@gmail.com"
+                    className="w-full bg-[#0a0c10] border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-amber-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-slate-400 mb-1">
+                    ชื่อนักสืบที่แสดงในระบบ
+                  </label>
+                  <input
+                    type="text"
+                    value={customName}
+                    onChange={(e) => setCustomName(e.target.value)}
+                    placeholder="เช่น นักสืบสมชาย"
+                    className="w-full bg-[#0a0c10] border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-amber-500"
+                  />
+                </div>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold cursor-pointer transition-colors"
+                  className="w-full py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold cursor-pointer transition-colors"
                 >
-                  บันทึกและเปิดปุ่ม Google จริง
+                  ดำเนินการต่อด้วยบัญชี Google
                 </button>
+              </form>
+            ) : (
+              <div className="space-y-3">
+                <div className="text-xs text-slate-300 space-y-1.5 leading-relaxed bg-[#0c0f16] p-3 rounded-xl border border-slate-800">
+                  <p className="font-semibold text-amber-300">
+                    วิธีรับ Google Client ID (สำหรับแอดมิน):
+                  </p>
+                  <ol className="list-decimal list-inside space-y-1 text-slate-300">
+                    <li>
+                      ไปที่{' '}
+                      <a
+                        href="https://console.cloud.google.com/apis/credentials"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-cyan-400 underline inline-flex items-center gap-1"
+                      >
+                        Google Cloud Credentials
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    </li>
+                    <li>สร้าง OAuth client ID (Web application)</li>
+                    <li>
+                      ใส่ <code className="text-amber-200">{window.location.origin}</code> ใน Authorized JavaScript origins
+                    </li>
+                  </ol>
+                </div>
+
+                <form onSubmit={handleSaveClientId} className="space-y-3">
+                  <div>
+                    <label className="block text-xs text-slate-400 mb-1">
+                      Google OAuth Client ID
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={clientIdInput}
+                      onChange={(e) => setClientIdInput(e.target.value)}
+                      placeholder="xxxx-xxxx.apps.googleusercontent.com"
+                      className="w-full bg-[#0a0c10] border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-100 font-mono focus:outline-none focus:border-amber-500"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    className="w-full py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold cursor-pointer transition-colors"
+                  >
+                    บันทึกและเปิดปุ่ม Google OAuth จริง
+                  </button>
+                </form>
               </div>
-            </form>
+            )}
           </div>
         </div>
       )}

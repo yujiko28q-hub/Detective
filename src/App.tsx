@@ -86,6 +86,7 @@ export function App() {
   };
 
   const handleLogout = () => {
+    window.google?.accounts?.id?.disableAutoSelect?.();
     setUser(null);
     setActiveCaseId(null);
     localStorage.removeItem('detective_ai_user');
@@ -525,6 +526,23 @@ export function App() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <div className="hidden lg:flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#121723] border border-slate-800">
+              {user.picture ? (
+                <img
+                  src={user.picture}
+                  alt={user.name}
+                  className="w-5 h-5 rounded-full object-cover"
+                />
+              ) : (
+                <div className="w-5 h-5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-bold flex items-center justify-center">
+                  {user.initials}
+                </div>
+              )}
+              <span className="text-xs text-slate-200 font-medium max-w-[110px] truncate">
+                {user.name}
+              </span>
+            </div>
+
             <button
               onClick={() => setShowContactAdmin(true)}
               className="p-2 sm:px-3 sm:py-2 rounded-lg bg-slate-800/80 hover:bg-slate-800 border border-slate-700 text-xs text-slate-300 flex items-center gap-1.5 cursor-pointer"
@@ -541,6 +559,14 @@ export function App() {
             >
               <Settings className="w-4 h-4 text-amber-400" />
               <span className="hidden md:inline">ตั้งค่า AI</span>
+            </button>
+
+            <button
+              onClick={handleLogout}
+              className="p-2 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 cursor-pointer"
+              title="ออกจากระบบ"
+            >
+              <LogOut className="w-4 h-4" />
             </button>
 
             <button
