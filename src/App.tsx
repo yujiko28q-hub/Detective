@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   Search,
   FolderSearch,
@@ -14,10 +14,9 @@ import {
   ShieldCheck,
   Sparkles,
   Mail,
-  LogOut,
 } from 'lucide-react';
 import { CASES } from './data/cases';
-import type { AIMessage, CaseData, EvidenceItem, InterrogationMessage, UserProfile } from './types/game';
+import type { AIMessage, CaseData, EvidenceItem, InterrogationMessage } from './types/game';
 import {
   askDetectiveAI,
   generateLocalCrossCheck,
@@ -31,28 +30,6 @@ import { DetectiveAIPanel } from './components/DetectiveAIPanel';
 import { AccusationModal } from './components/AccusationModal';
 import { SettingsModal } from './components/SettingsModal';
 import { ContactAdminModal } from './components/ContactAdminModal';
-import { LoginScreen } from './components/LoginScreen';
-import { handleGoogleRedirectCallback, revokeGoogleSession } from './utils/googleAuth';
-
-const UserAvatar: React.FC<{ user: UserProfile }> = ({ user }) => {
-  const [imgFailed, setImgFailed] = useState(false);
-  if (user.picture && !imgFailed) {
-    return (
-      <img
-        src={user.picture}
-        alt={user.name}
-        onError={() => setImgFailed(true)}
-        referrerPolicy="no-referrer"
-        className="w-5 h-5 rounded-full object-cover"
-      />
-    );
-  }
-  return (
-    <div className="w-5 h-5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-bold flex items-center justify-center">
-      {user.initials}
-    </div>
-  );
-};
 
 type TabKey = 'evidence' | 'board' | 'interrogation' | 'timeline';
 
@@ -90,49 +67,6 @@ export function App() {
   const [apiKey, setApiKey] = useState<string>(
     () => localStorage.getItem('detective_ai_gemini_key') || ''
   );
-
-  // User Auth State
-  const [user, setUser] = useState<UserProfile | null>(() => {
-    try {
-      const saved = localStorage.getItem('detective_ai_user');
-      return saved ? (JSON.parse(saved) as UserProfile) : null;
-    } catch {
-      return null;
-    }
-  });
-  const [authError, setAuthError] = useState<string | null>(null);
-  const [processingCallback, setProcessingCallback] = useState<boolean>(() =>
-    window.location.hash.includes('access_token=')
-  );
-
-  const handleLogin = (profile: UserProfile) => {
-    setAuthError(null);
-    setUser(profile);
-    localStorage.setItem('detective_ai_user', JSON.stringify(profile));
-  };
-
-  useEffect(() => {
-    let active = true;
-    handleGoogleRedirectCallback().then(({ user: redirectedUser, error }) => {
-      if (!active) return;
-      setProcessingCallback(false);
-      if (error) {
-        setAuthError(error);
-      } else if (redirectedUser) {
-        handleLogin(redirectedUser);
-      }
-    });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const handleLogout = () => {
-    revokeGoogleSession(user?.accessToken);
-    setUser(null);
-    setActiveCaseId(null);
-    localStorage.removeItem('detective_ai_user');
-  };
 
   const activeCase: CaseData | undefined = CASES.find((c) => c.id === activeCaseId);
 
@@ -318,23 +252,6 @@ export function App() {
     handleAskAI(`ช่วยวิเคราะห์หลักฐาน "${ev.title}" ให้หน่อย`);
   };
 
-  // ==================== LOGIN SCREEN ====================
-  if (!user) {
-    return (
-      <>
-        <LoginScreen
-          onLogin={handleLogin}
-          onOpenContactAdmin={() => setShowContactAdmin(true)}
-          initialError={authError}
-          isProcessingCallback={processingCallback}
-        />
-        {showContactAdmin && (
-          <ContactAdminModal onClose={() => setShowContactAdmin(false)} />
-        )}
-      </>
-    );
-  }
-
   // ==================== CASE SELECTOR LANDING ====================
   if (!activeCase) {
     return (
@@ -357,35 +274,19 @@ export function App() {
             </div>
 
             <div className="flex items-center gap-2">
-              <div className="hidden sm:flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[#121723] border border-slate-800 mr-1">
-                <UserAvatar user={user} />
-                <span className="text-xs text-slate-200 font-medium max-w-[120px] truncate">
-                  {user.name}
-                </span>
-              </div>
               <button
                 onClick={() => setShowContactAdmin(true)}
                 className="px-3 py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-800 border border-slate-700 text-xs text-slate-300 flex items-center gap-1.5 cursor-pointer"
               >
                 <Mail className="w-3.5 h-3.5 text-cyan-400" />
-                <span className="hidden sm:inline">ติดต่อแอดมิน</span>
+                ติดต่อแอดมิน
               </button>
               <button
                 onClick={() => setShowSettings(true)}
                 className="px-3 py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-800 border border-slate-700 text-xs text-slate-300 flex items-center gap-1.5 cursor-pointer"
               >
                 <Settings className="w-3.5 h-3.5 text-amber-400" />
-                <span className="hidden md:inline">
-                  ตั้งค่า AI {apiKey ? '(Gemini Active)' : '(Local)'}
-                </span>
-              </button>
-              <button
-                onClick={handleLogout}
-                title="ออกจากระบบ"
-                className="p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-xs text-rose-300 flex items-center gap-1 cursor-pointer"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                <span className="hidden md:inline">ออก</span>
+                ตั้งค่า AI {apiKey ? '(Gemini Active)' : '(Local)'}
               </button>
             </div>
           </div>
@@ -560,13 +461,6 @@ export function App() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <div className="hidden lg:flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#121723] border border-slate-800">
-              <UserAvatar user={user} />
-              <span className="text-xs text-slate-200 font-medium max-w-[110px] truncate">
-                {user.name}
-              </span>
-            </div>
-
             <button
               onClick={() => setShowContactAdmin(true)}
               className="p-2 sm:px-3 sm:py-2 rounded-lg bg-slate-800/80 hover:bg-slate-800 border border-slate-700 text-xs text-slate-300 flex items-center gap-1.5 cursor-pointer"
@@ -583,14 +477,6 @@ export function App() {
             >
               <Settings className="w-4 h-4 text-amber-400" />
               <span className="hidden md:inline">ตั้งค่า AI</span>
-            </button>
-
-            <button
-              onClick={handleLogout}
-              className="p-2 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 cursor-pointer"
-              title="ออกจากระบบ"
-            >
-              <LogOut className="w-4 h-4" />
             </button>
 
             <button

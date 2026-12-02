@@ -151,13 +151,3 @@ export interface InterrogationMessage {
   evidenceUsed?: string;
   isContradiction?: boolean;
 }
-
-export interface UserProfile {
-  id?: string;
-  name: string;
-  email: string;
-  picture?: string;
-  initials: string;
-  isGoogleAuth: boolean;
-  accessToken?: string;
-}
