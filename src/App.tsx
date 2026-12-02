@@ -13,6 +13,7 @@ import {
   Skull,
   ShieldCheck,
   Sparkles,
+  Mail,
 } from 'lucide-react';
 import { CASES } from './data/cases';
 import type { AIMessage, CaseData, EvidenceItem, InterrogationMessage } from './types/game';
@@ -28,6 +29,7 @@ import { TimelinePanel } from './components/TimelinePanel';
 import { DetectiveAIPanel } from './components/DetectiveAIPanel';
 import { AccusationModal } from './components/AccusationModal';
 import { SettingsModal } from './components/SettingsModal';
+import { ContactAdminModal } from './components/ContactAdminModal';
 
 type TabKey = 'evidence' | 'board' | 'interrogation' | 'timeline';
 
@@ -61,6 +63,7 @@ export function App() {
   // Modals & Settings
   const [showAccusation, setShowAccusation] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showContactAdmin, setShowContactAdmin] = useState(false);
   const [apiKey, setApiKey] = useState<string>(
     () => localStorage.getItem('detective_ai_gemini_key') || ''
   );
@@ -270,13 +273,22 @@ export function App() {
               </div>
             </div>
 
-            <button
-              onClick={() => setShowSettings(true)}
-              className="px-3 py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-800 border border-slate-700 text-xs text-slate-300 flex items-center gap-1.5 cursor-pointer"
-            >
-              <Settings className="w-3.5 h-3.5 text-amber-400" />
-              ตั้งค่า AI {apiKey ? '(Gemini Active)' : '(Local)'}
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setShowContactAdmin(true)}
+                className="px-3 py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-800 border border-slate-700 text-xs text-slate-300 flex items-center gap-1.5 cursor-pointer"
+              >
+                <Mail className="w-3.5 h-3.5 text-cyan-400" />
+                ติดต่อแอดมิน
+              </button>
+              <button
+                onClick={() => setShowSettings(true)}
+                className="px-3 py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-800 border border-slate-700 text-xs text-slate-300 flex items-center gap-1.5 cursor-pointer"
+              >
+                <Settings className="w-3.5 h-3.5 text-amber-400" />
+                ตั้งค่า AI {apiKey ? '(Gemini Active)' : '(Local)'}
+              </button>
+            </div>
           </div>
         </header>
 
@@ -385,6 +397,10 @@ export function App() {
             onClose={() => setShowSettings(false)}
           />
         )}
+
+        {showContactAdmin && (
+          <ContactAdminModal onClose={() => setShowContactAdmin(false)} />
+        )}
       </div>
     );
   }
@@ -445,6 +461,15 @@ export function App() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <button
+              onClick={() => setShowContactAdmin(true)}
+              className="p-2 sm:px-3 sm:py-2 rounded-lg bg-slate-800/80 hover:bg-slate-800 border border-slate-700 text-xs text-slate-300 flex items-center gap-1.5 cursor-pointer"
+              title="ติดต่อแอดมิน"
+            >
+              <Mail className="w-4 h-4 text-cyan-400" />
+              <span className="hidden md:inline">ติดต่อแอดมิน</span>
+            </button>
+
             <button
               onClick={() => setShowSettings(true)}
               className="p-2 sm:px-3 sm:py-2 rounded-lg bg-slate-800/80 hover:bg-slate-800 border border-slate-700 text-xs text-slate-300 flex items-center gap-1.5 cursor-pointer"
@@ -587,6 +612,10 @@ export function App() {
           onSave={handleSaveApiKey}
           onClose={() => setShowSettings(false)}
         />
+      )}
+
+      {showContactAdmin && (
+        <ContactAdminModal onClose={() => setShowContactAdmin(false)} />
       )}
     </div>
   );
