@@ -6,7 +6,7 @@ interface ContactAdminModalProps {
 }
 
 const ADMIN_NAME = 'นายอับดุลฮาเล็ม เระสะอะ';
-const ADMIN_EMAIL = '68423438@parichat.skru.ac.th';
+const ADMIN_EMAIL = '684234038@parichat.skru.ac.th';
 
 export const ContactAdminModal: React.FC<ContactAdminModalProps> = ({ onClose }) => {
   const [copied, setCopied] = useState(false);
