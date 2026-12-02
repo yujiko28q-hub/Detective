@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Search,
   FolderSearch,
@@ -32,6 +32,27 @@ import { AccusationModal } from './components/AccusationModal';
 import { SettingsModal } from './components/SettingsModal';
 import { ContactAdminModal } from './components/ContactAdminModal';
 import { LoginScreen } from './components/LoginScreen';
+import { handleGoogleRedirectCallback, revokeGoogleSession } from './utils/googleAuth';
+
+const UserAvatar: React.FC<{ user: UserProfile }> = ({ user }) => {
+  const [imgFailed, setImgFailed] = useState(false);
+  if (user.picture && !imgFailed) {
+    return (
+      <img
+        src={user.picture}
+        alt={user.name}
+        onError={() => setImgFailed(true)}
+        referrerPolicy="no-referrer"
+        className="w-5 h-5 rounded-full object-cover"
+      />
+    );
+  }
+  return (
+    <div className="w-5 h-5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-bold flex items-center justify-center">
+      {user.initials}
+    </div>
+  );
+};
 
 type TabKey = 'evidence' | 'board' | 'interrogation' | 'timeline';
 
@@ -79,14 +100,35 @@ export function App() {
       return null;
     }
   });
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [processingCallback, setProcessingCallback] = useState<boolean>(() =>
+    window.location.hash.includes('access_token=')
+  );
 
   const handleLogin = (profile: UserProfile) => {
+    setAuthError(null);
     setUser(profile);
     localStorage.setItem('detective_ai_user', JSON.stringify(profile));
   };
 
+  useEffect(() => {
+    let active = true;
+    handleGoogleRedirectCallback().then(({ user: redirectedUser, error }) => {
+      if (!active) return;
+      setProcessingCallback(false);
+      if (error) {
+        setAuthError(error);
+      } else if (redirectedUser) {
+        handleLogin(redirectedUser);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const handleLogout = () => {
-    window.google?.accounts?.id?.disableAutoSelect?.();
+    revokeGoogleSession(user?.accessToken);
     setUser(null);
     setActiveCaseId(null);
     localStorage.removeItem('detective_ai_user');
@@ -283,6 +325,8 @@ export function App() {
         <LoginScreen
           onLogin={handleLogin}
           onOpenContactAdmin={() => setShowContactAdmin(true)}
+          initialError={authError}
+          isProcessingCallback={processingCallback}
         />
         {showContactAdmin && (
           <ContactAdminModal onClose={() => setShowContactAdmin(false)} />
@@ -314,17 +358,7 @@ export function App() {
 
             <div className="flex items-center gap-2">
               <div className="hidden sm:flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[#121723] border border-slate-800 mr-1">
-                {user.picture ? (
-                  <img
-                    src={user.picture}
-                    alt={user.name}
-                    className="w-5 h-5 rounded-full object-cover"
-                  />
-                ) : (
-                  <div className="w-5 h-5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-bold flex items-center justify-center">
-                    {user.initials}
-                  </div>
-                )}
+                <UserAvatar user={user} />
                 <span className="text-xs text-slate-200 font-medium max-w-[120px] truncate">
                   {user.name}
                 </span>
@@ -527,17 +561,7 @@ export function App() {
 
           <div className="flex items-center gap-2 shrink-0">
             <div className="hidden lg:flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#121723] border border-slate-800">
-              {user.picture ? (
-                <img
-                  src={user.picture}
-                  alt={user.name}
-                  className="w-5 h-5 rounded-full object-cover"
-                />
-              ) : (
-                <div className="w-5 h-5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-bold flex items-center justify-center">
-                  {user.initials}
-                </div>
-              )}
+              <UserAvatar user={user} />
               <span className="text-xs text-slate-200 font-medium max-w-[110px] truncate">
                 {user.name}
               </span>

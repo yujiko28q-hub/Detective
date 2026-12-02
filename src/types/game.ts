@@ -153,9 +153,11 @@ export interface InterrogationMessage {
 }
 
 export interface UserProfile {
+  id?: string;
   name: string;
   email: string;
   picture?: string;
   initials: string;
   isGoogleAuth: boolean;
+  accessToken?: string;
 }
